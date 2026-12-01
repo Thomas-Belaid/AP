@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infrastructure LPFS Groupe 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Une seule page : le schéma en grand. Un clic sur un élément ouvre une fiche sur le côté. */
+:root {
+  --bg: #07121c;
+  --panel: #0e1d2b;
+  --ink: #e8f1f7;
+  --muted: #94aabb;
+  --line: #27425a;
+  --accent: #35c4e0;
+  --ok: #4cd08e; --warn: #f0b04a; --todo: #8aa0b0; --bad: #f08a82;
+
+  --user: #5fd07a;   --user-bg: #11301f;
+  --server: #5aaaf0; --server-bg: #10304d;
+  --backup: #b48cf0; --backup-bg: #2a1d46;
+  --net: #35c4e0;    --net-bg: #0d3b4f;
+  --router: #f0b04a; --router-bg: #3d2d0c;
+  --fw: #f0735a;     --fw-bg: #43180f;
+  --cloud: #9db0be;  --cloud-bg: #1b2a35;
+
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  background-image: radial-gradient(circle at 20% 0%, #10304a 0%, transparent 45%), radial-gradient(circle at 90% 100%, #1b1740 0%, transparent 40%); background-attachment: fixed; }
+h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); text-wrap: balance; line-height: 1.2; }
+p { margin: 0 0 .7em; }
+code { font-family: var(--font-mono); font-size: .88em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+header.top { max-width: 1500px; margin: 0 auto; padding: 18px 20px 6px; display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: baseline; justify-content: space-between; }
+header.top .kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+header.top h1 { font-size: clamp(24px, 3.2vw, 36px); letter-spacing: -.01em; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; border: 2px solid; }
+.legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+
+main { max-width: 1500px; margin: 0 auto; padding: 4px 20px 40px; }
+.board { position: relative; border: 1px solid var(--line); border-radius: 20px; padding: 10px;
+  background: rgba(8, 20, 31, .75); background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 40px 40px; background-position: -1px -1px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45), inset 0 0 80px rgba(53,196,224,.05); overflow-x: auto; }
+.board svg { display: block; width: 100%; min-width: 900px; height: auto; font-family: var(--font-body); }
+.hint { color: var(--muted); font-size: 14px; margin: 10px 4px 0; }
+.hint b { color: var(--ink); }
+
+/* éléments du schéma */
+.node { cursor: pointer; outline: none; }
+.node .body { fill: var(--bg-k); stroke: var(--st-k); stroke-width: 2; transition: stroke-width .15s, filter .15s; }
+.node.box > .body { fill-opacity: .55; stroke-dasharray: 0; }
+.node.dashed > .body { stroke-dasharray: 8 6; }
+.node:hover > .body, .node:focus-visible > .body { stroke-width: 4; filter: drop-shadow(0 0 10px var(--st-k)); }
+.node.sel > .body { stroke: #fff; stroke-width: 4; filter: drop-shadow(0 0 14px var(--st-k)); }
+.node text { fill: var(--ink); pointer-events: none; }
+.node .ico * { fill: none; stroke: var(--st-k); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.node .ico .f { fill: var(--st-k); stroke: none; }
+.k-user   { --bg-k: var(--user-bg);   --st-k: var(--user); }
+.k-server { --bg-k: var(--server-bg); --st-k: var(--server); }
+.k-backup { --bg-k: var(--backup-bg); --st-k: var(--backup); }
+.k-net    { --bg-k: var(--net-bg);    --st-k: var(--net); }
+.k-router { --bg-k: var(--router-bg); --st-k: var(--router); }
+.k-fw     { --bg-k: var(--fw-bg);     --st-k: var(--fw); }
+.k-cloud  { --bg-k: var(--cloud-bg);  --st-k: var(--cloud); }
+.t1 { font-size: 19px; font-weight: 700; }
+.t2 { font-size: 13.5px; font-family: var(--font-mono); fill: var(--muted) !important; }
+.t3 { font-size: 15px; font-weight: 700; }
+.t4 { font-size: 12px; font-family: var(--font-mono); fill: var(--muted) !important; }
+.tt { font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; fill: var(--muted) !important; }
+.lnk { fill: none; stroke: #3c6584; stroke-width: 2.6; }
+.lnk.thin { stroke-width: 1.8; opacity: .75; }
+.lnk.dash { stroke-dasharray: 7 6; }
+.lnk.on { stroke: var(--accent); stroke-width: 4.5; opacity: 1; stroke-dasharray: 10 8; filter: drop-shadow(0 0 6px var(--accent)); }
+.lbl { font-size: 13px; font-family: var(--font-mono); fill: #b6cada; paint-order: stroke; stroke: #07121c; stroke-width: 5px; stroke-linejoin: round; }
+@media (prefers-reduced-motion: no-preference) {
+  .lnk.on { animation: flow .9s linear infinite; }
+  .drawer { transition: transform .22s ease; }
+}
+@keyframes flow { to { stroke-dashoffset: -18; } }
+
+/* fiche latérale */
+.drawer { position: fixed; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--panel); border: 1px solid var(--line); z-index: 20; display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(0,0,0,.6); }
+.drawer.right { right: 0; transform: translateX(105%); border-radius: 18px 0 0 18px; }
+.drawer.left { left: 0; transform: translateX(-105%); border-radius: 0 18px 18px 0; }
+.drawer.open { transform: translateX(0); }
+.drawer header { padding: 18px 20px 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+.drawer .kind { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); grid-column: 1; }
+.drawer h2 { font-size: 26px; grid-column: 1; }
+.drawer .stat { grid-column: 1; margin-top: 6px; }
+.drawer .close { grid-column: 2; grid-row: 1 / span 2; appearance: none; background: none; border: 1px solid var(--line); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+.drawer .close:hover { border-color: var(--accent); color: var(--accent); }
+.drawer .scroll { overflow-y: auto; padding: 8px 20px 28px; }
+.drawer h3 { font-size: 12px; font-family: var(--font-body); text-transform: uppercase; letter-spacing: .09em; color: var(--accent); margin: 18px 0 8px; }
+.drawer p, .drawer li { font-size: 15.5px; }
+.drawer ul { margin: 0; padding-left: 20px; }
+.drawer li { margin-bottom: 5px; }
+.chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; border: 1px solid currentColor; }
+.chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.todo { color: var(--todo); } .chip.bad { color: var(--bad); }
+table.kv { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+table.kv td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.kv td:first-child { color: var(--muted); width: 40%; }
+table.kv td:last-child { font-family: var(--font-mono); font-size: 13.5px; }
+pre.code { font-family: var(--font-mono); font-size: 12.5px; background: #07121c; border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; overflow-x: auto; margin: 0; line-height: 1.65; }
+pre.code .c { color: var(--muted); }
+.chk { display: grid; gap: 8px; }
+.chk div { background: #0a1823; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.chk code { color: var(--accent); display: block; overflow-x: auto; white-space: pre; }
+.chk span { color: var(--muted); font-size: 14px; }
+details.q { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: #0a1823; }
+details.q summary { cursor: pointer; padding: 10px 12px; font-weight: 600; font-size: 15px; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+details.q summary::-webkit-details-marker { display: none; }
+details.q summary::after { content: "+"; color: var(--accent); font-family: var(--font-mono); }
+details.q[open] summary::after { content: "−"; }
+details.q .ans { padding: 0 12px 12px; font-size: 15px; color: #cfe0ec; }
+.scrim { position: fixed; inset: 0; background: rgba(2,8,14,.45); z-index: 15; display: none; }
+.scrim.on { display: block; }
+@media (max-width: 760px) {
+  .drawer.right, .drawer.left { left: 0; right: 0; top: auto; bottom: 0; width: 100%; height: 78vh; border-radius: 18px 18px 0 0; transform: translateY(105%); }
+  .drawer.open { transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <div class="kicker">AP SIO SISR · Clinique LPFS · Groupe 3</div>
+    <h1>Infrastructure réseau de la clinique</h1>
+  </div>
+  <div class="legend" id="legend"></div>
+</header>
+
+<main>
+  <div class="board" id="board"></div>
+  <p class="hint"><b>Clique sur n'importe quel élément</b> (poste, VLAN, serveur, switch, routeur, pare-feu…) : sa fiche s'ouvre sur le côté avec l'essentiel. Les liens de l'élément choisi s'animent. Les contours en pointillés sont prévus mais pas encore réalisés.</p>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer right" id="drawer" aria-live="polite" aria-label="Fiche de l'élément"></aside>
+
+<script>
+function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+/* ============ questions du jury ============ */
+var QA = [
+  { q: "C'est quoi un VLAN et pourquoi en utiliser ?", a: "Un réseau local virtuel : on découpe un switch en plusieurs réseaux séparés. Les services ne se voient pas entre eux sauf si le routeur l'autorise. On gagne en sécurité et on réduit le trafic inutile.", t: ["switch", "postes", "general"] },
+  { q: "Différence entre un switch et un routeur ?", a: "Le switch relie les machines d'un même réseau (niveau 2) et sépare les VLAN. Le routeur relie des réseaux différents (niveau 3) grâce aux adresses IP.", t: ["switch", "routeur"] },
+  { q: "Différence entre tag et VLAN natif ?", a: "Le tag 802.1Q indique le VLAN d'une trame. Le VLAN natif est celui où le switch range les trames d'un trunk qui n'ont pas de tag.", t: ["switch"] },
+  { q: "Pourquoi le VLAN natif est resté à 1 ?", a: "Choix validé par M. Fenetre pour éviter des problèmes de trunk. Le risque du VLAN 1 est le VLAN hopping ; ici aucun service n'utilise le VLAN 1 et les ports inutilisés sont dans un VLAN neutre désactivé (99).", t: ["switch"] },
+  { q: "Que se passe-t-il si un trunk autorise tous les VLAN ?", a: "Du trafic non prévu circule et l'étanchéité entre groupes n'est plus garantie. On limite avec switchport trunk allowed vlan.", t: ["switch"] },
+  { q: "Pourquoi le port Proxmox autorise-t-il plus de VLAN que le port routeur ?", a: "Proxmox héberge les VM des deux groupes sur un seul lien, il doit porter les VLAN des deux. Le routeur ne gère que ceux du groupe 3.", t: ["switch", "proxmox"] },
+  { q: "À quoi sert le VLAN 99 neutre ?", a: "On y range les ports inutilisés ; le VLAN est désactivé et non routé. Un câble branché sur un port libre n'a accès à aucun réseau.", t: ["switch"] },
+  { q: "Pourquoi une VM d'administration dans le VLAN 5 ?", a: "Pour administrer le switch et le routeur en SSH depuis un réseau dédié, sans câble console. Un poste d'un service ne peut pas s'y connecter : c'est de la segmentation.", t: ["admin", "proxmox"] },
+  { q: "Comment administrez-vous les équipements à distance ?", a: "Par SSH depuis la VM d'administration (VLAN 5) : switch en 192.168.5.1, routeur en 192.168.5.254. SSH est chiffré, contrairement à Telnet.", t: ["admin", "switch", "routeur"] },
+  { q: "Que faire si on perd un mot de passe ?", a: "On ne peut pas le relire, il est haché. Par le port console : redémarrage en mode de récupération (loader sur un Nexus, ROMMON avec confreg 0x2142 sur un routeur Cisco), nouveau mot de passe, sauvegarde. La configuration est conservée.", t: ["switch", "routeur"] },
+  { q: "Pourquoi des sous-interfaces sur le routeur ?", a: "Une interface physique porte une seule adresse IP. Les sous-interfaces créent plusieurs interfaces logiques, chacune avec son tag VLAN et son adresse de passerelle (router-on-a-stick).", t: ["routeur"] },
+  { q: "Pourquoi le lien vers le pfSense n'est-il pas un trunk ?", a: "Il ne transporte qu'un seul réseau, le transit 192.168.254.0/30. Pas besoin d'étiquettes.", t: ["routeur", "pfsense"] },
+  { q: "Que fait la route par défaut ?", a: "Elle envoie tout ce qui n'est dans aucun réseau connu vers le pfSense (192.168.254.2).", t: ["routeur", "pfsense"] },
+  { q: "Comment un poste obtient-il son adresse ?", a: "Il envoie une demande DHCP en broadcast dans son VLAN. Le routeur, qui a un pool pour ce VLAN, répond avec adresse, masque, passerelle et DNS. Testé : une VM du VLAN 30 a reçu 192.168.30.1.", t: ["routeur", "postes"] },
+  { q: "Pourquoi exclure des adresses du DHCP ?", a: "Pour réserver des adresses aux équipements fixes (passerelle .254, borne Wi-Fi…) et éviter les conflits. Ici .101 à .254 sont exclues, les postes reçoivent .1 à .100.", t: ["routeur", "postes"] },
+  { q: "DHCP sur le routeur ou sur un serveur ?", a: "Sur le routeur : simple, sans relais, mais chaque pool se gère à la main. Sur un serveur (AD) : gestion unique, mais il faut ip helper-address sur chaque sous-interface. Ici : DHCP routeur, DNS = AD.", t: ["routeur", "postes"] },
+  { q: "Pourquoi un /29 pour les serveurs et un /30 pour le transit ?", a: "On dimensionne au besoin : un /29 donne 6 adresses utilisables (5 serveurs + passerelle), un /30 en donne 2, exactement ce qu'il faut entre routeur et pare-feu.", t: ["serveur", "backup", "routeur"] },
+  { q: "Rôle du pare-feu face au routeur ?", a: "Le pare-feu est la frontière de sécurité : NAT, filtrage, accès Internet. Le routeur fait le routage entre VLAN. Le pare-feu ne connaît pas le détail des VLAN. Deux équipements = une erreur sur l'un limite les dégâts sur l'autre.", t: ["pfsense", "routeur"] },
+  { q: "Que risque-t-on si la route statique du pfSense est mauvaise ?", a: "Les paquets sortent mais les réponses d'Internet ne savent pas revenir vers les VLAN internes : les postes perdent Internet.", t: ["pfsense", "internet"] },
+  { q: "Que fait le NAT sortant ?", a: "Il remplace l'adresse privée source par l'adresse du WAN du pfSense (192.168.20.3) pour que les réponses reviennent, et garde en mémoire qui a fait la demande.", t: ["pfsense", "internet"] },
+  { q: "Pourquoi un VLAN Test isolé, et comment le bloque-t-on ?", a: "Pour développer sans risquer la production. Le trafic entre VLAN est routé par le 1941 et ne traverse jamais le pare-feu : il faut une ACL sur le routeur, en plus d'une règle journalisée sur le pfSense.", t: ["test", "routeur", "pfsense"] },
+  { q: "À quoi sert l'Active Directory ici ?", a: "Annuaire des comptes et des droits, et DNS distribué aux postes (192.168.10.4). Mission 14, pas encore réalisée.", t: ["serveur"] },
+  { q: "Comment prouvez-vous que tout fonctionne ?", a: "Une fiche de recette par mission : 6 tests, chacun avec résultat attendu, résultat obtenu et capture. Un test sans capture n'est pas validé.", t: ["general"] }
+];
+
+/* ============ fiches ============ */
+var NODES = {};
+function N(id, o) { NODES[id] = o; }
+
+N("internet", { kind: "Accès extérieur", name: "Internet", st: ["todo", "Externe"], grp: "internet",
+  role: "Accès extérieur fourni par la salle de TP, relié au WAN du pfSense. C'est le seul point de sortie du groupe.",
+  addr: [["Lien", "WAN du pfSense"], ["Réseau WAN", "192.168.20.0/24"], ["IP du pfSense", "192.168.20.3 (réservée)"], ["Passerelle WAN", "à demander"]],
+  keys: ["Les VLAN internes n'atteignent Internet qu'à travers le NAT du pfSense.", "Le pfSense est le seul équipement du groupe qui touche Internet."],
+  check: [["ping 8.8.8.8 (depuis un poste)", "Répond : NAT opérationnel"], ["nslookup google.com 8.8.8.8", "Le nom est résolu"]] });
+
+N("pfsense", { kind: "Pare-feu · Mission 13 (à faire)", name: "pfSense SG-2100", st: ["todo", "Mission 13 à faire"], grp: "pfsense",
+  role: "Frontière de sécurité : accès Internet, NAT et filtrage. Il ne connaît pas les VLAN : pour lui, tout le réseau interne est derrière le routeur 1941, de l'autre côté du lien de transit.",
+  addr: [["WAN", "192.168.20.3/24"], ["Passerelle WAN", "à confirmer"], ["LAN (transit)", "192.168.254.2/30"], ["Passerelle LAN", "192.168.254.1 (routeur)"], ["Accès web", "compte admin (mot de passe non noté ici)"], ["DHCP sur le LAN", "désactivé"]],
+  keys: ["Excel à jour : le pfSense (LAN) est en 192.168.254.2/30 et le routeur côté transit en 192.168.254.1/30 : même masque des deux côtés, c'est cohérent.", "Le WAN reste 192.168.20.3/24 (IP réservée) ; la passerelle WAN n'est toujours pas dans l'Excel : à demander.", "Route statique par réseau interne (12) via 192.168.254.1, sinon les réponses d'Internet ne reviennent pas.", "NAT sortant hybride : une règle par réseau interne, traduction vers l'IP du WAN.", "Règles : 1) bloquer VLAN Test (192.168.11.0/24) vers INTERNES avec log, 2) autoriser INTERNES vers tout.", "Il ne voit pas le trafic entre deux VLAN : pour isoler le VLAN Test, il faut aussi une ACL sur le routeur."],
+  conf: "! Interfaces > WAN : IPv4 statique 192.168.20.3/24\n! décocher « Block private networks »\n! Interfaces > LAN : 192.168.254.2/30, gateway 192.168.254.1\n! Routes statiques : 192.168.X.0/.. via 192.168.254.1\n! NAT > Outbound > Hybrid : une règle par réseau interne\n! Rules > LAN : block VLAN Test (log) puis pass INTERNES",
+  check: [["Diagnostics > Ping 192.168.254.1", "Le lien de transit répond"], ["ping 8.8.8.8 depuis un poste", "Répond : NAT ok"], ["Status > System Logs > Firewall", "Le blocage du VLAN Test apparaît"]] });
+
+N("routeur", { kind: "Routeur · Mission 12 (faite)", name: "Cisco 1941 (r3)", st: ["ok", "Mission 12 faite"], grp: "routeur",
+  role: "Routage entre les VLAN en router-on-a-stick : un seul câble vers le switch, découpé en sous-interfaces. Il distribue aussi les adresses (DHCP) et envoie tout le trafic externe vers le pfSense.",
+  addr: [["Nom / compte", "r3, compte admin"], ["Gi0/1", "sans IP, trunk vers le Nexus"], ["Gi0/0", "192.168.254.1/30 (transit)"], ["IP du SSH (VLAN 5)", "192.168.5.254/24"], ["IP du transit", "192.168.254.1/30"], ["Passerelles", ".254 de chaque VLAN"], ["Serveur .6 · Backup .3", "Gi0/1.10 et Gi0/1.50"], ["Route par défaut", "via 192.168.254.2"]],
+  keys: ["Une sous-interface par VLAN (encapsulation dot1Q) : son adresse est la passerelle du VLAN.", "9 pools DHCP, postes en .1 à .100 (.101 à .254 exclues), DNS 192.168.10.4 (l'AD).", "DHCP prouvé : une VM du VLAN 30 a reçu 192.168.30.1.", "Gi0/0 reste down tant que le pfSense n'est pas branché.", "Reste à faire : exclure 192.168.60.1 (borne Wi-Fi) dans le pool du VLAN 60."],
+  conf: "interface GigabitEthernet0/1\n no ip address\ninterface GigabitEthernet0/1.21\n encapsulation dot1Q 21\n ip address 192.168.21.254 255.255.255.0\ninterface GigabitEthernet0/0\n ip address 192.168.254.1 255.255.255.252\nip route 0.0.0.0 0.0.0.0 192.168.254.2\nip dhcp excluded-address 192.168.21.101 192.168.21.254\nip dhcp pool CHIRURGIE\n network 192.168.21.0 255.255.255.0\n default-router 192.168.21.254\n dns-server 192.168.10.4",
+  check: [["show ip interface brief", "Sous-interfaces up/up"], ["show running-config | section dhcp", "9 pools, passerelle .254, DNS .10.4"], ["show ip dhcp binding", "Baux des postes"], ["show ip route", "0.0.0.0/0 via 192.168.254.2 (après M13)"]] });
+
+N("switch", { kind: "Switch · Mission 11 (faite)", name: "Switch Nexus (switch3)", st: ["ok", "Mission 11 faite"], grp: "switch",
+  role: "Il crée les VLAN et distribue le trafic : ports access pour les postes, trunks vers le routeur et vers Proxmox. Il ne route pas.",
+  addr: [["Nom / SSH", "switch3, 192.168.5.1/24"], ["Passerelle", "192.168.5.254"], ["eth1/2", "trunk vers le routeur, natif 1"], ["eth1/49", "trunk vers Proxmox, natif 1"], ["Ports inutilisés", "VLAN 99 neutre"]],
+  keys: ["13 VLAN créés avec leur nom (5 ADMIN, 10, 11, 21, 30, 40, 45, 50, 60, 100, 200, 500, 99 neutre).", "Les deux trunks autorisent : 1, 5, 10-11, 21, 30, 40, 45, 50, 60, 99-100, 200, 500.", "VLAN natif laissé à 1 : décision de M. Fenetre (pour éviter des problèmes de trunk).", "VLAN 99 désactivé pour les ports libres : un câble branché n'a accès à rien."],
+  conf: "vlan 21\n name chirurgie\ninterface Ethernet1/2\n switchport mode trunk\n switchport trunk allowed vlan 1,5,10-11,21,30,40,45,50,60,99-100,200,500\ninterface Ethernet1/49\n switchport mode trunk\n switchport trunk allowed vlan 1,5,10-11,21,30,40,45,50,60,99-100,200,500\nvlan 99\n name neutre\n shutdown",
+  check: [["show vlan brief", "13 VLAN, le 99 en act/lshut"], ["show interface trunk", "Natif 1, VLAN autorisés"], ["ssh admin@192.168.5.1", "Connexion depuis la VM admin"]] });
+
+N("proxmox", { kind: "Virtualisation", name: "Serveur Proxmox", st: ["ok", "VM en place"], grp: "proxmox",
+  role: "Il héberge les serveurs virtuels des deux groupes sur le même matériel. Chaque groupe doit rester étanche : ses VM n'ont accès qu'à ses propres VLAN.",
+  addr: [["Lien vers le switch", "trunk eth1/49"], ["VLAN natif", "1"], ["Serveurs", "192.168.10.0/29 (VLAN 10)"], ["Backup", "192.168.50.0/29 (VLAN 50)"], ["VM admin", "VLAN 5"]],
+  keys: ["Chaque carte réseau de VM a un tag VLAN : le numéro du VLAN de la VM.", "Le trunk eth1/49 doit autoriser tous ces VLAN, sinon la VM perd le réseau.", "À préciser avec M. Fenetre : comment le groupe B est séparé sur ce trunk."],
+  check: [["ip a (dans la VM admin)", "Adresse en 192.168.5.x"], ["ip a (VM de test en VLAN 30)", "192.168.30.1/24 dynamic"]] });
+
+function vm(id, name, ip, st, role, extra) {
+  N(id, { kind: "Machine virtuelle · VLAN 10", name: name, st: st, grp: "serveur", role: role,
+    addr: [["Adresse", ip], ["Passerelle", "192.168.10.6"], ["DNS", "192.168.10.4 (AD)"], ["VLAN", "10 SERVEUR"], ["DHCP", "non, adresse fixe"]],
+    keys: extra, check: [["ping 192.168.10.6", "La passerelle répond"]] });
+}
+vm("vm-web", "Web / BDD", "192.168.10.1/29", ["ok", "Pile finalisée"], "Serveur applicatif du groupe : les postes y accèdent pour l'application métier.", ["PHP, MariaDB et phpMyAdmin finalisés d'après l'Excel."]);
+vm("vm-supervision", "Supervision", "192.168.10.2/29", ["todo", "Mission 15 à faire"], "Surveiller en temps réel l'état des équipements et des serveurs.", ["Mission 15, pas encore réalisée."]);
+vm("vm-nas", "NAS", "192.168.10.3/29", ["todo", "À faire"], "Stockage de fichiers partagé de la clinique.", ["Encore à faire d'après l'Excel."]);
+vm("vm-ad", "Active Directory", "192.168.10.4/29", ["todo", "Mission 14 à faire"], "Annuaire des comptes et des droits. Il sert déjà de DNS : le DHCP du routeur distribue 192.168.10.4.", ["Mission 14 : services, groupes, utilisateurs, GPO.", "Prévoir un redirecteur DNS pour que les postes résolvent aussi Internet."]);
+vm("vm-glpi", "GLPI", "192.168.10.5/29", ["todo", "À faire"], "Outil de gestion de parc et de tickets du support informatique.", ["Encore à faire d'après l'Excel."]);
+
+function bk(id, name, ip) {
+  N(id, { kind: "Machine virtuelle · VLAN 50", name: name, st: ["todo", "À faire"], grp: "backup",
+    role: "Les données de la clinique sont répliquées chaque jour dans le VLAN Backup, par un lien dédié.",
+    addr: [["Adresse", ip], ["Passerelle", "192.168.50.3"], ["VLAN", "50 BACKUP"], ["DHCP", "non"]],
+    keys: ["Encore à installer d'après l'Excel."], check: [["ping 192.168.50.3", "La passerelle répond"]] });
+}
+bk("vm-backup1", "Backup 1", "192.168.50.1/29");
+bk("vm-backup2", "Backup 2", "192.168.50.2/29");
+
+N("vm-admin", { kind: "Machine virtuelle · VLAN 5", name: "VM d'administration", st: ["ok", "Opérationnelle"], grp: "admin",
+  role: "Machine dans le VLAN d'administration. Depuis elle, tu te connectes en SSH au switch et au routeur, sans câble console.",
+  addr: [["VLAN", "5 ADMIN (tag Proxmox)"], ["Réseau", "192.168.5.0/24"], ["Switch", "192.168.5.1"], ["Routeur", "192.168.5.254"]],
+  keys: ["Le réseau d'administration est séparé des réseaux utilisateurs : segmentation et moindre privilège.", "Aucun mot de passe noté ici."],
+  conf: "ssh admin@192.168.5.1     ! switch\nssh admin@192.168.5.254   ! routeur",
+  check: [["ping 192.168.5.1", "Le switch répond"], ["ssh admin@192.168.5.254", "Prompt r3#"]] });
+
+N("vlan-serveur", { kind: "VLAN 10", name: "VLAN Serveur", st: ["ok", "Segmenté"], grp: "serveur",
+  role: "Les serveurs sont isolés dans un VLAN spécifique : c'est la seule obligation du contexte AP.",
+  addr: [["Réseau", "192.168.10.0/29"], ["Passerelle", "192.168.10.6 (Gi0/1.10)"], ["Serveurs", ".1 Web · .2 Supervision · .3 NAS · .4 AD · .5 GLPI"], ["DHCP", "non, adresses fixes"]],
+  keys: ["Un /29 offre 6 adresses utilisables : 5 serveurs + la passerelle."],
+  conf: "interface GigabitEthernet0/1.10\n encapsulation dot1Q 10\n ip address 192.168.10.6 255.255.255.248",
+  check: [["show ip interface brief (routeur)", "Gi0/1.10 up/up, 192.168.10.6"]] });
+N("vlan-backup", { kind: "VLAN 50", name: "VLAN Backup", st: ["todo", "À faire"], grp: "backup",
+  role: "Réseau dédié à la réplication quotidienne des données. Les serveurs de sauvegarde restent à installer.",
+  addr: [["Réseau", "192.168.50.0/29"], ["Passerelle", "192.168.50.3 (Gi0/1.50)"], ["Backup 1 et 2", ".1 et .2"], ["DHCP", "non"]],
+  keys: ["/29 : 2 serveurs + la passerelle."],
+  conf: "interface GigabitEthernet0/1.50\n encapsulation dot1Q 50\n ip address 192.168.50.3 255.255.255.248",
+  check: [["show ip interface brief (routeur)", "Gi0/1.50 up/up, 192.168.50.3"]] });
+
+N("wifi", { kind: "Borne · VLAN 60", name: "Borne Wi-Fi", st: ["todo", "Borne à configurer"], grp: "wifi",
+  role: "Dessert les terminaux mobiles de la clinique, dans le VLAN 60. Encore à configurer d'après l'Excel.",
+  addr: [["VLAN", "60 WIFI"], ["Borne", "192.168.60.1/24"], ["Passerelle", "192.168.60.254"], ["DHCP prévu", ".2 à .101"], ["DNS", "192.168.10.4"]],
+  keys: ["Écart connu : le DHCP exclut .102 à .254 mais pas .1, donc il pourrait distribuer l'adresse de la borne.", "Correction reportée : ajouter ip dhcp excluded-address 192.168.60.1."],
+  conf: "ip dhcp excluded-address 192.168.60.1\nip dhcp excluded-address 192.168.60.102 192.168.60.254",
+  check: [["show running-config | include excluded-address", "Une ligne pour .1 et une pour .102-.254"]] });
+
+N("dmz", { kind: "DMZ · prévue", name: "DMZ Web / DNS", st: ["todo", "Prévue au contexte"], grp: "dmz",
+  role: "Le contexte prévoit une DMZ pour les services Web et DNS exposés : le pfSense sépare le réseau local, Internet et cette DMZ. Pas encore dans les missions.",
+  addr: [["Interface pfSense", "à définir"], ["Serveur Web / DNS", "à définir"]],
+  keys: ["Zone intermédiaire : seuls les ports du service exposé sont ouverts depuis Internet.", "La DMZ ne doit pas pouvoir joindre le LAN."],
+  check: [["Depuis Internet", "Seuls les ports exposés répondent"]] });
+N("lamp", { kind: "Serveur · IP réservée", name: "Serveur LAMP / FTP", st: ["todo", "IP réservée"], grp: "dmz",
+  role: "Serveur LAMP avec FTP dans le réseau 192.168.20.0/24, le même que le WAN du pfSense. Adresse réservée dans l'Excel.",
+  addr: [["Adresse", "192.168.20.230/24"], ["Réseau", "192.168.20.0/24"]], keys: ["À documenter quand le serveur sera installé."],
+  check: [["ping 192.168.20.230", "Répond depuis 192.168.20.0/24"]] });
+
+var GROUPS = [
+  { id: "g-chirurgie", label: "Chirurgie", vlan: 21, third: 21, vname: "chirurgie", pool: "CHIRURGIE" },
+  { id: "g-neurologie", label: "Neurologie", vlan: 30, third: 30, vname: "neurologie", pool: "NEUROLOGIE" },
+  { id: "g-radiologie", label: "Radiologie", vlan: 40, third: 40, vname: "radiologie", pool: "RADIOLOGIE" },
+  { id: "g-laboratoire", label: "Laboratoire", vlan: 45, third: 45, vname: "laboratoire", pool: "LABO" },
+  { id: "g-patients", label: "Patients", vlan: 500, third: 250, vname: "patients", pool: "PATIENTS" },
+  { id: "g-test", label: "Test", vlan: 11, third: 11, vname: "test", pool: "TEST" },
+  { id: "g-administration", label: "Administration", vlan: 100, third: 100, vname: "administration", pool: "ADMINISTRATION" },
+  { id: "g-voice", label: "Voice", vlan: 200, third: 200, vname: "voice", pool: "VOICE" }
+];
+GROUPS.forEach(function (g) {
+  var net = "192.168." + g.third + ".", test = g.vlan === 11, v30 = g.vlan === 30;
+  N(g.id, { kind: "Postes · VLAN " + g.vlan, name: "VLAN " + g.label, grp: test ? "test" : "postes",
+    st: test ? ["warn", "Isolement à finaliser"] : (v30 ? ["ok", "DHCP prouvé"] : ["ok", "VLAN routé"]),
+    role: test ? "Réseau de test isolé, destiné au développement des applications. Il ne doit pas pouvoir joindre les autres VLAN internes."
+               : "Postes du service " + g.label.toLowerCase() + ", sur des ports access du VLAN " + g.vlan + ". Ils ne voient pas les autres VLAN, sauf si le routeur l'autorise.",
+    addr: [["VLAN", g.vlan + " " + g.label.toUpperCase()], ["Réseau", net + "0/24"], ["Passerelle", net + "254 (Gi0/1." + g.vlan + ")"], ["Pool DHCP", g.pool], ["Postes reçoivent", net + "1 à " + net + "100"], ["DNS", "192.168.10.4"]],
+    keys: ["Le poste reçoit adresse, masque, passerelle et DNS du routeur (DHCP).", "Pour sortir de son réseau, il envoie à sa passerelle " + net + "254."]
+      .concat(v30 ? ["Testé : une VM Debian taguée VLAN 30 a reçu 192.168.30.1/24 en dynamic."] : [])
+      .concat(test ? ["Blocage prévu : ACL TEST-IN sur Gi0/1.11 et règle journalisée sur le pfSense."] : [])
+      .concat(g.vlan === 21 ? ["L'Excel à jour donne maintenant le VLAN 20 pour la chirurgie, mais avec le réseau 192.168.21.0/24. Le switch et le routeur sont encore configurés en VLAN 21 : choisir 20 ou 21 et aligner switch, routeur et Excel."] : [])
+      .concat(g.vlan === 500 ? ["VLAN 500 mais réseau 192.168.250.0/24 : le numéro de VLAN et le 3e octet diffèrent."] : []),
+    conf: "vlan " + g.vlan + "\n name " + g.vname + "\ninterface eth1/X            ! port du poste\n switchport mode access\n switchport access vlan " + g.vlan + "\n! --- routeur ---\ninterface GigabitEthernet0/1." + g.vlan + "\n encapsulation dot1Q " + g.vlan + "\n ip address " + net + "254 255.255.255.0\nip dhcp excluded-address " + net + "101 " + net + "254\nip dhcp pool " + g.pool + "\n network " + net + "0 255.255.255.0\n default-router " + net + "254\n dns-server 192.168.10.4",
+    check: [["ipconfig /all  ou  ip a", "Adresse " + net + "x, passerelle " + net + "254, DNS 192.168.10.4"], ["ping " + net + "254", "La passerelle répond"], ["show ip dhcp binding (routeur)", "Le bail du poste apparaît"]] });
+});
+
+/* ============ dessin ============ */
+var LINKS = [];
+function ico(kind, cx, cy, s) {
+  var d = {
+    pc: '<rect x="-12" y="-9" width="24" height="16" rx="2.5"/><path d="M-7 12 H7 M0 7 V12"/>',
+    server: '<rect x="-11" y="-12" width="22" height="9" rx="2.5"/><rect x="-11" y="0" width="22" height="9" rx="2.5"/><path d="M-6 -7.5 H-4 M-6 4.5 H-4"/>',
+    sw: '<rect x="-15" y="-7" width="30" height="14" rx="3"/><path d="M-9 0 H-7 M-3 0 H-1 M3 0 H5 M9 0 H11"/>',
+    router: '<circle r="11"/><path d="M-6 -3 H6 M2 -7 L6 -3 L2 1 M6 4 H-6 M-2 0 L-6 4 L-2 8"/>',
+    shield: '<path d="M0 -12 L11 -8 V0 C11 7 6 11 0 14 C-6 11 -11 7 -11 0 V-8 Z"/>',
+    cloud: '<path d="M-14 7 H11 A7 7 0 0 0 10 -7 A10 10 0 0 0 -10 -4 A6 6 0 0 0 -14 7 Z"/>',
+    wifi: '<path d="M-12 -3 A18 18 0 0 1 12 -3 M-7 3 A10 10 0 0 1 7 3"/><circle class="f" cx="0" cy="9" r="2"/>',
+    globe: '<circle r="11"/><path d="M-11 0 H11 M0 -11 C-7 -4 -7 4 0 11 M0 -11 C7 -4 7 4 0 11"/>',
+    box: '<path d="M-11 -4 L0 -11 L11 -4 V8 L0 14 L-11 8 Z M-11 -4 L0 3 L11 -4 M0 3 V14"/>'
+  }[kind];
+  return '<g class="ico" transform="translate(' + cx + ',' + cy + ') scale(' + (s || 1.15) + ')">' + d + '</g>';
+}
+function node(id, cls, x, y, w, h, inner, extra) {
+  var n = NODES[id];
+  return '<g class="node ' + cls + (extra ? ' ' + extra : '') + '" data-id="' + id + '" data-cx="' + (x + w / 2) + '" tabindex="0" role="button" aria-label="' + esc(n ? n.name : id) + '">' +
+    '<rect class="body" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="14"/>' + inner + '</g>';
+}
+function T(cls, x, y, s, a) { return '<text class="' + cls + '" x="' + x + '" y="' + y + '"' + (a ? ' text-anchor="' + a + '"' : '') + '>' + esc(s) + '</text>'; }
+function L(a, b, d, cls) { LINKS.push([a, b]); return '<path class="lnk ' + (cls || '') + '" data-a="' + a + '" data-b="' + b + '" d="' + d + '"/>'; }
+
+function build() {
+  var o = '<svg viewBox="0 0 1400 780" role="group" aria-label="Schéma de l\'infrastructure">';
+  GROUPS.forEach(function (g, i) {
+    var yc = 20 + i * 92 + 40, ty = 405 + (i - 3.5) * 9;
+    o += L(g.id, "switch", "M250," + yc + " C390," + yc + " 400," + ty + " 520," + ty, "thin");
+  });
+  o += L("switch", "proxmox", "M620,360 V312");
+  o += L("switch", "routeur", "M720,405 H860");
+  o += L("routeur", "pfsense", "M960,450 V500");
+  o += L("pfsense", "internet", "M960,590 V640");
+  o += L("switch", "wifi", "M620,450 V540");
+  o += L("pfsense", "dmz", "M1060,545 H1120", "dash");
+  o += L("internet", "lamp", "M1060,680 H1120", "dash");
+  o += T("lbl", 634, 342, "trunk eth1/49");
+  o += T("lbl", 790, 394, "trunk eth1/2 · natif 1", "middle");
+  o += T("lbl", 974, 482, "transit 192.168.254.0/30");
+  o += T("lbl", 974, 626, "WAN 192.168.20.0/24");
+
+  GROUPS.forEach(function (g, i) {
+    var y = 20 + i * 92;
+    o += node(g.id, "k-user", 20, y, 230, 80, ico("pc", 52, y + 40) + T("t1", 84, y + 32, g.label) + T("t2", 84, y + 53, "VLAN " + g.vlan) + T("t2", 84, y + 71, "192.168." + g.third + ".0/24"));
+  });
+
+  var prox = ico("box", 448, 40, 1) + T("tt", 468, 46, "Serveur Proxmox · VM des deux groupes · trunk eth1/49");
+  var srv = T("t3", 436, 92, "VLAN 10 · Serveur · 192.168.10.0/29");
+  [["vm-web", "Web / BDD", "10.1/29", "ok"], ["vm-supervision", "Supervision", "10.2/29", "todo"], ["vm-nas", "NAS", "10.3/29", "todo"], ["vm-ad", "AD", "10.4/29", "todo"], ["vm-glpi", "GLPI", "10.5/29", "todo"]].forEach(function (v, i) {
+    var x = 436 + i * 106;
+    srv += node(v[0], "k-server", x, 106, 98, 176, ico("server", x + 49, 146, 1.3) + T("t3", x + 49, 202, v[1], "middle") + T("t4", x + 49, 224, "192.168." + v[2], "middle") +
+      '<circle cx="' + (x + 49) + '" cy="256" r="7" fill="' + (v[3] === "ok" ? "var(--ok)" : "var(--todo)") + '"/>');
+  });
+  var srvBox = node("vlan-serveur", "k-server box", 420, 66, 560, 224, srv);
+  var bkp = T("t3", 1016, 92, "VLAN 50 · Backup");
+  bkp += node("vm-backup1", "k-backup", 1014, 104, 148, 88, ico("server", 1042, 148) + T("t3", 1100, 142, "Backup 1", "middle") + T("t4", 1100, 166, "192.168.50.1/29", "middle"));
+  bkp += node("vm-backup2", "k-backup", 1014, 198, 148, 88, ico("server", 1042, 242) + T("t3", 1100, 236, "Backup 2", "middle") + T("t4", 1100, 260, "192.168.50.2/29", "middle"));
+  var bkpBox = node("vlan-backup", "k-backup box", 1000, 66, 176, 224, bkp);
+  var adm = T("t3", 1210, 92, "VLAN 5 · Admin");
+  adm += node("vm-admin", "k-server", 1204, 106, 160, 176, ico("pc", 1284, 148, 1.4) + T("t3", 1284, 206, "VM Admin", "middle") + T("t4", 1284, 228, "tag VLAN 5", "middle") + T("t4", 1284, 248, "SSH switch + routeur", "middle"));
+  var admBox = node("vlan-admin", "k-server box", 1192, 66, 188, 224, adm).replace('data-id="vlan-admin"', 'data-id="vm-admin"');
+  o += node("proxmox", "k-server box", 400, 14, 990, 296, prox + srvBox + bkpBox + admBox);
+
+  o += node("switch", "k-net", 520, 360, 200, 90, ico("sw", 556, 405, 1.3) + T("t1", 584, 398, "Switch Nexus") + T("t2", 584, 428, "192.168.5.1 · mgmt"));
+  o += node("routeur", "k-router", 860, 360, 200, 90, ico("router", 896, 405, 1.3) + T("t1", 924, 398, "Routeur 1941") + T("t2", 924, 428, "192.168.254.1/30"));
+  o += node("pfsense", "k-fw", 860, 500, 200, 90, ico("shield", 896, 545, 1.3) + T("t1", 924, 538, "pfSense") + T("t2", 924, 566, "SG-2100 · NAT"));
+  o += node("internet", "k-cloud", 860, 640, 200, 80, ico("cloud", 896, 680, 1.3) + T("t1", 930, 688, "Internet"));
+  o += node("wifi", "k-router", 520, 540, 200, 80, ico("wifi", 556, 580, 1.2) + T("t1", 584, 572, "Borne Wi-Fi") + T("t2", 584, 596, "VLAN 60 · .60.1"), "dashed");
+  o += node("dmz", "k-fw", 1120, 500, 230, 90, ico("globe", 1154, 545, 1.2) + T("t1", 1186, 538, "DMZ Web / DNS") + T("t2", 1186, 566, "prévue au contexte"), "dashed");
+  o += node("lamp", "k-cloud", 1120, 640, 230, 80, ico("server", 1154, 680, 1.2) + T("t1", 1186, 672, "LAMP / FTP") + T("t2", 1186, 696, "192.168.20.230/24"), "dashed");
+  o += '</svg>';
+  return o;
+}
+var board = document.getElementById("board");
+board.innerHTML = build();
+
+document.getElementById("legend").innerHTML =
+  [["user", "Postes"], ["server", "Serveurs"], ["backup", "Sauvegarde"], ["net", "Switch"], ["router", "Routeur / Wi-Fi"], ["fw", "Pare-feu / DMZ"]].map(function (l) {
+    return '<span><i style="background:var(--' + l[0] + '-bg);border-color:var(--' + l[0] + ')"></i>' + l[1] + '</span>';
+  }).join('') +
+  '<span><span class="dot" style="background:var(--ok)"></span>fait</span><span><span class="dot" style="background:var(--todo)"></span>à faire</span>';
+
+/* ============ fiche latérale ============ */
+var drawer = document.getElementById("drawer"), scrim = document.getElementById("scrim"), selected = null, lastFocus = null;
+function chip(s) { return '<span class="chip ' + s[0] + '">' + esc(s[1]) + '</span>'; }
+function codeHtml(s) { return '<pre class="code">' + s.split('\n').map(function (l) { var i = l.indexOf('!'); if (i < 0) return esc(l); return esc(l.slice(0, i)) + '<span class="c">' + esc(l.slice(i)) + '</span>'; }).join('\n') + '</pre>'; }
+
+function openSheet(id, cx) {
+  var n = NODES[id]; if (!n) return;
+  selected = id;
+  var qs = QA.filter(function (q) { return q.t.indexOf(n.grp) >= 0; }).slice(0, 4);
+  var html = '<header><div class="kind">' + esc(n.kind) + '</div><h2>' + esc(n.name) + '</h2><div class="stat">' + chip(n.st) + '</div>' +
+    '<button class="close" type="button" id="close" aria-label="Fermer">✕</button></header><div class="scroll">' +
+    '<h3>Son rôle</h3><p>' + esc(n.role) + '</p>' +
+    '<h3>Adresses à connaître</h3><table class="kv"><tbody>' + n.addr.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+    '<h3>À retenir</h3><ul>' + n.keys.map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + '</ul>' +
+    (n.conf ? '<h3>Configuration clé</h3>' + codeHtml(n.conf) : '') +
+    '<h3>Comment le prouver</h3><div class="chk">' + n.check.map(function (c) { return '<div><code>' + esc(c[0]) + '</code><span>' + esc(c[1]) + '</span></div>'; }).join('') + '</div>' +
+    (qs.length ? '<h3>Questions du jury</h3>' + qs.map(function (q) { return '<details class="q"><summary><span>' + esc(q.q) + '</span></summary><div class="ans">' + esc(q.a) + '</div></details>'; }).join('') : '') +
+    '</div>';
+  drawer.innerHTML = html;
+  drawer.classList.remove("left", "right");
+  drawer.classList.add(cx > 700 ? "left" : "right");
+  void drawer.offsetWidth;
+  drawer.classList.add("open"); scrim.classList.add("on");
+  board.querySelectorAll(".node").forEach(function (g) { g.classList.toggle("sel", g.getAttribute("data-id") === id); });
+  board.querySelectorAll(".lnk").forEach(function (l) { l.classList.toggle("on", l.getAttribute("data-a") === id || l.getAttribute("data-b") === id); });
+  drawer.querySelector(".scroll").scrollTop = 0;
+}
+function closeSheet() {
+  drawer.classList.remove("open"); scrim.classList.remove("on"); selected = null;
+  board.querySelectorAll(".node.sel").forEach(function (g) { g.classList.remove("sel"); });
+  board.querySelectorAll(".lnk.on").forEach(function (l) { l.classList.remove("on"); });
+  if (lastFocus) { try { lastFocus.focus(); } catch (e) {} }
+}
+board.addEventListener("click", function (e) {
+  var g = e.target.closest(".node"); if (!g) return;
+  lastFocus = g; openSheet(g.getAttribute("data-id"), +g.getAttribute("data-cx"));
+});
+board.addEventListener("keydown", function (e) {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  var g = e.target.closest(".node"); if (!g) return;
+  e.preventDefault(); lastFocus = g; openSheet(g.getAttribute("data-id"), +g.getAttribute("data-cx"));
+});
+drawer.addEventListener("click", function (e) { if (e.target.id === "close") closeSheet(); });
+scrim.addEventListener("click", closeSheet);
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && selected) closeSheet(); });
+</script>
+</body>
+</html>
