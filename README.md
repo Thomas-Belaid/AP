@@ -2,5 +2,4 @@
 
 ## Ouvrir le site
 
- https://htmlpreview.github.io/?https://github.com/Thomas-Belaid/Sch-ma-AP/blob/main/index.html
-   
+https://htmlpreview.github.io/?https://github.com/Thomas-Belaid/AP/blob/main/index.html
