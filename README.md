@@ -2,8 +2,7 @@
 
 ## Ouvrir le site
 
-1. **Lien direct (le plus simple) :** https://thomas-belaid.github.io/Sch-ma-AP/
-2. **Sans rien activer :** https://htmlpreview.github.io/?https://github.com/Thomas-Belaid/Sch-ma-AP/blob/main/index.html
+2. :https://htmlpreview.github.io/?https://github.com/Thomas-Belaid/Sch-ma-AP/blob/main/index.html
 3. **En local :** télécharger le dépôt (bouton vert « Code », puis « Download ZIP »), puis double-cliquer sur `index.html`.
 
 Sur GitHub, cliquer sur `index.html` affiche seulement le code : utiliser un des liens ci-dessus.
