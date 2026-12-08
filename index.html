@@ -226,13 +226,13 @@ vm("vm-nas", "NAS", "192.168.10.3/29", ["todo", "À faire"], "Stockage de fichie
 vm("vm-ad", "Active Directory", "192.168.10.4/29", ["todo", "Mission 14 à faire"], "Annuaire des comptes et des droits. Il sert déjà de DNS : le DHCP du routeur distribue 192.168.10.4.", ["Mission 14 : services, groupes, utilisateurs, GPO.", "Prévoir un redirecteur DNS pour que les postes résolvent aussi Internet."]);
 vm("vm-glpi", "GLPI", "192.168.10.5/29", ["todo", "À faire"], "Outil de gestion de parc et de tickets du support informatique.", ["Encore à faire d'après l'Excel."]);
 
-function bk(id, name, ip) {
+function bk(id, name, ip, extra) {
   N(id, { kind: "Machine virtuelle · VLAN 50", name: name, st: ["todo", "À faire"], grp: "backup",
     role: "Les données de la clinique sont répliquées chaque jour dans le VLAN Backup, par un lien dédié.",
     addr: [["Adresse", ip], ["Passerelle", "192.168.50.3"], ["VLAN", "50 BACKUP"], ["DHCP", "non"]],
-    keys: ["Encore à installer d'après l'Excel."], check: [["ping 192.168.50.3", "La passerelle répond"]] });
+    keys: ["Encore à installer d'après l'Excel."].concat(extra || []), check: [["ping 192.168.50.3", "La passerelle répond"]] });
 }
-bk("vm-backup1", "Backup 1", "192.168.50.1/29");
+bk("vm-backup1", "Backup 1", "192.168.50.1/29", ["La VM n'est pas encore sur le réseau : 192.168.50.1 est son adresse prévue sur le schéma."]);
 bk("vm-backup2", "Backup 2", "192.168.50.2/29");
 
 N("vm-admin", { kind: "Machine virtuelle · VLAN 5", name: "VM d'administration", st: ["ok", "Opérationnelle"], grp: "admin",
@@ -251,7 +251,7 @@ N("vlan-serveur", { kind: "VLAN 10", name: "VLAN Serveur", st: ["ok", "Segmenté
 N("vlan-backup", { kind: "VLAN 50", name: "VLAN Backup", st: ["todo", "À faire"], grp: "backup",
   role: "Réseau dédié à la réplication quotidienne des données. Les serveurs de sauvegarde restent à installer.",
   addr: [["Réseau", "192.168.50.0/29"], ["Passerelle", "192.168.50.3 (Gi0/1.50)"], ["Backup 1 et 2", ".1 et .2"], ["DHCP", "non"]],
-  keys: ["/29 : 2 serveurs + la passerelle."],
+  keys: ["/29 : 2 serveurs + la passerelle.", "Prévu après la configuration du pfSense : une sauvegarde automatisée sur un service web, à partir de sauvegardes déjà disponibles en local."],
   conf: "interface GigabitEthernet0/1.50\n encapsulation dot1Q 50\n ip address 192.168.50.3 255.255.255.248",
   check: [["show ip interface brief (routeur)", "Gi0/1.50 up/up, 192.168.50.3"]] });
 
